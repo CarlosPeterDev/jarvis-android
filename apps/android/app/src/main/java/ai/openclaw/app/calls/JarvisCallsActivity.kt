@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -45,7 +46,7 @@ class JarvisCallsActivity : Activity() {
           if (call != renderedSnapshot) dashboard()
           if (call.active) {
             val seconds = (SystemClock.elapsedRealtime() - call.started) / 1000
-            durationView?.text = "%02d:%02d".format(seconds / 60, seconds % 60)
+            durationView?.text = DateUtils.formatElapsedTime(seconds)
           }
         }
         handler.postDelayed(this, 1000)
