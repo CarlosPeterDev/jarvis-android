@@ -23,15 +23,27 @@ reported separately. Tests below never use synthetic audio as proof of an AI cal
   real agent request did not complete within 150 seconds. Logs matched that
   test session to DNS failures and included rate-limit entries. No LLM response,
   tool execution, approval flow or spoken conversation is claimed verified.
-- GitHub Actions service job passed. Android setup uses the published
-  `android-37.0` package. Android compilation and lint passed on commit
-  83949e596749df51c757d92b47e6c14e463d3ef8. That run completed 3,854 unit tests:
-  3,853 passed and one new call TLS test failed. The failure was a missing
-  post-handshake certificate view on an otherwise accepted pinned connection.
-  Certificate expiry now runs inside the existing upstream trust verifier;
-  an additional expired-certificate test was added. The exact-head Actions run
-  must pass before building and publishing artifacts. No local Android build
-  or dependency download is required on the tablet.
+- [GitHub Actions build 29](https://github.com/CarlosPeterDev/jarvis-android/actions/runs/46190506945)
+  passed on source commit `d321bd69aca438004bb0e677665e7f2e6968ca9b`.
+  Five service/plugin tests, Android ktlint/lint, focused regression/TLS tests,
+  and the full Android suite passed. Final XML: **3,855 tests, zero failures,
+  errors or skips, across 305 suites**. Runtime files use Google's documented
+  Maven Central mirror after Central returned HTTP 429 to the hosted runner.
+- The same run built and validated independently signed debug APK/AAB outputs.
+  `aapt`: package `ai.jarvis.calls.debug`, version code 29,
+  version `0.1.29-debug`, minimum SDK 31. `apksigner` verified the APK and
+  `jarsigner` verified the AAB. Neither is a production-signed artifact.
+- An Android 14 x86_64 emulator on GitHub installed the APK and cold-launched
+  `JarvisCallsActivity`. The process remained running, UIAutomator found
+  “Call Jarvis”, and the AndroidRuntime crash log was empty. This is an
+  install/launch check, not microphone, routing, ringing, or AI-call proof.
+  [Actual emulator screenshot](evidence/android14-home-0.1.29.png).
+- [Debug prerelease 0.1.29](https://github.com/CarlosPeterDev/jarvis-android/releases/tag/jarvis-debug-0.1.29)
+  contains separate `Jarvis-debug.apk` (138,963,236 bytes),
+  `Jarvis-debug.aab` (47,976,931 bytes) and `SHA256SUMS` assets. Independent
+  HTTPS range downloads returned HTTP 206 and ZIP headers for both files.
+  The prerelease is not marked Latest. Android builds/tests, dependency
+  downloads and the emulator ran on GitHub, not on the tablet.
 - The installed plugin is enabled and its `call_user` contract appears in the
   running Gateway tool catalog. The native `tools.invoke` path refused a test
   without owner/internal-turn authority, as designed; no authority was forged.
@@ -51,23 +63,23 @@ reported separately. Tests below never use synthetic audio as proof of an AI cal
 
 | Criterion | Evidence status | Current limit |
 |---|---|---|
-| Modified Android app buildable/installable | Implemented but not verified | Exact-head build and install pending |
+| Modified Android app buildable/installable | Verified automatically | Build 29; Android 14 emulator install/cold launch; Samsung install pending |
 | Phone connects to tablet through Tailscale | Implemented but not verified | Tablet endpoint verified; phone path pending |
 | Existing OpenClaw agent receives call requests | Blocked | Live model request failed to complete; microphone path pending |
 | Existing STT processes speech | Verified automatically | Real file adapter test; call microphone not verified |
 | Existing LLM generates call responses | Blocked | DNS/provider connectivity |
 | Existing local TTS generates audio | Verified automatically | Real adapter test; call output pending |
 | Phone plays responses during a call | Implemented but not verified | Physical playback pending |
-| Outgoing call end to end | Blocked | Build/device/model proof pending |
-| Incoming call end to end | Blocked | Build/device/model proof pending |
+| Outgoing call end to end | Blocked | Physical-device/model proof pending |
+| Incoming call end to end | Blocked | Physical-device/model proof pending |
 | Android-supported incoming calling experience | Implemented but not verified | Telecom/CallStyle/full-screen source; device proof pending |
-| Agent invokes call_user | Implemented but not verified | Real plugin tool core tested; live registration/agent invocation pending |
+| Agent invokes call_user | Implemented but not verified | Real plugin core tested and live tool catalog advertises it; model invocation pending |
 | Declined/missed calls handled | Verified automatically | Socket and plugin-core boundary tests; physical ringing pending |
 | Telegram preserved | Implemented but not verified | Existing settings preserved; no live Telegram message test |
 | Composio preserved | Implemented but not verified | Existing settings preserved; no live tool invocation |
 | Security controls implemented | Implemented but not verified | Tested transport/auth boundaries; no independent audit or packaged-app proof |
-| GitHub Actions creates APK/AAB | Implemented but not verified | Workflow present; successful outputs pending |
-| Release has separate APK/AAB | Blocked | No verified build/release yet; production signing absent |
+| GitHub Actions creates APK/AAB | Verified automatically | Build 29 outputs and signatures validated |
+| Release has separate APK/AAB | Verified automatically | Separate debug prerelease assets downloadable; production signing remains blocked |
 
 ## Physical checklist
 

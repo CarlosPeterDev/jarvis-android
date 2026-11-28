@@ -176,6 +176,13 @@ The native Tailscale path optimization works without adding that second URL.
 
 ## Builds, releases, and updates
 
+[Download debug test build 0.1.29](https://github.com/CarlosPeterDev/jarvis-android/releases/tag/jarvis-debug-0.1.29).
+Install `Jarvis-debug.apk` on the phone. The AAB is a separate developer/store
+bundle. [Build 29](https://github.com/CarlosPeterDev/jarvis-android/actions/runs/46190506945)
+passed 3,855 Android tests, five service tests, lint, signature/metadata checks
+and an Android 14 emulator install/cold launch. Real phone calls and locked-screen
+ringing remain unverified; see [the evidence ledger](docs/VERIFICATION.md).
+
 [Jarvis Calls workflow](../.github/workflows/jarvis-calls.yml) installs the upstream
 Java/Android/Node toolchain, runs service/plugin tests and Android lint/unit tests,
 and builds a ThirdParty APK and AAB. Debug testing releases are explicitly
