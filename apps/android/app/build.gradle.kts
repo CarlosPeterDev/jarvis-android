@@ -625,8 +625,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
-  // Use the canonical Maven Central endpoint for Robolectric runtime downloads.
-  systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+  // Central rate-limits shared CI runners; use Google's documented Central mirror.
+  systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
   // This platform fixture is loaded by Robolectric, not by JUnit's unsandboxed test discovery.
   exclude("**/ControlUiAuthWebViewShadow.class")
   if (sodiumTestHost != null) {
