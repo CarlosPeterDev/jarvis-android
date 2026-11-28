@@ -34,11 +34,20 @@ class JarvisCallsActivity : Activity() {
   private val worker = Executors.newSingleThreadExecutor()
   private lateinit var prefs: CallSettings
   private var settingsVisible = false
+  private var renderedSnapshot: CallSnapshot? = null
+  private var durationView: TextView? = null
   private var pendingPermissionAction: String? = null
   private val refresh =
     object : Runnable {
       override fun run() {
-        if (!settingsVisible) dashboard()
+        if (!settingsVisible) {
+          val call = JarvisCallService.snapshot.value
+          if (call != renderedSnapshot) dashboard()
+          if (call.active) {
+            val seconds = (SystemClock.elapsedRealtime() - call.started) / 1000
+            durationView?.text = "%02d:%02d".format(seconds / 60, seconds % 60)
+          }
+        }
         handler.postDelayed(this, 1000)
       }
     }
@@ -122,6 +131,8 @@ class JarvisCallsActivity : Activity() {
   private fun dashboard() {
     settingsVisible = false
     val call = JarvisCallService.snapshot.value
+    renderedSnapshot = call
+    durationView = null
     setShowWhenLocked(call.callId != null)
     setTurnScreenOn(call.ringing)
     val column = container()
@@ -135,7 +146,7 @@ class JarvisCallsActivity : Activity() {
         button("Decline") { command(JarvisCallService.DECLINE) }
       } else if (call.active) {
         val seconds = (SystemClock.elapsedRealtime() - call.started) / 1000
-        label("%02d:%02d".format(seconds / 60, seconds % 60), 28f)
+        durationView = label("%02d:%02d".format(seconds / 60, seconds % 60), 28f)
         button(if (call.muted) "Unmute" else "Mute") { command(JarvisCallService.MUTE) }
         button("Speaker / earpiece / Bluetooth") {
           val owner = JarvisCallService.instance
