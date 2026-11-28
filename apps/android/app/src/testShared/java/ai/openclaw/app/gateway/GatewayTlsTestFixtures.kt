@@ -125,7 +125,11 @@ internal fun gatewayTlsTestFixture(
       .encoded
   val leaf = CertificateFactory.getInstance("X.509").generateCertificate(encoded.inputStream()) as X509Certificate
   val root = if (blocklisted) decodeTlsTestCertificate(COMPROMISED_ROOT) else null
-  if (validForMillis >= 0) leaf.checkValidity() else assertThrows(CertificateExpiredException::class.java) { leaf.checkValidity() }
+  if (validForMillis >= 0) {
+    leaf.checkValidity()
+  } else {
+    assertThrows(CertificateExpiredException::class.java) { leaf.checkValidity() }
+  }
   leaf.verify(intermediate?.publicKey ?: keyPair.public)
   if (intermediate != null && root != null) {
     // Bind the public regression fixture to independently verified incident identities.
