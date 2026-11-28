@@ -76,9 +76,12 @@ jobs:
             printf 'ORG_GRADLE_PROJECT_OPENCLAW_ANDROID_KEY_ALIAS=%s\n' "$KEY_ALIAS"
             printf 'ORG_GRADLE_PROJECT_OPENCLAW_ANDROID_KEY_PASSWORD=%s\n' "$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-      - name: Check and test Android
+      - name: Check Android and focused call boundaries
         working-directory: apps/android
-        run: ./gradlew :app:ktlintCheck :app:lintThirdPartyDebug :app:testThirdPartyDebugUnitTest -POPENCLAW_ANDROID_VERSION_NAME=0.1.${{ github.run_number }} -POPENCLAW_ANDROID_VERSION_CODE=${{ github.run_number }}
+        run: ./gradlew :app:ktlintCheck :app:lintThirdPartyDebug :app:testThirdPartyDebugUnitTest --tests 'ai.openclaw.app.calls.*' --tests ai.openclaw.app.VoiceWakeRuntimeTest --tests ai.openclaw.app.AssistantLaunchTest --tests ai.openclaw.app.SecurePrefsTest -POPENCLAW_ANDROID_VERSION_NAME=0.1.${{ github.run_number }} -POPENCLAW_ANDROID_VERSION_CODE=${{ github.run_number }}
+      - name: Run full Android unit suite
+        working-directory: apps/android
+        run: ./gradlew :app:testThirdPartyDebugUnitTest -POPENCLAW_ANDROID_VERSION_NAME=0.1.${{ github.run_number }} -POPENCLAW_ANDROID_VERSION_CODE=${{ github.run_number }}
       - name: Build APK and AAB
         working-directory: apps/android
         run: |
