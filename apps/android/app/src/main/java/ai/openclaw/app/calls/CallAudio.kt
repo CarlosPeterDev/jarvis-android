@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Handler
@@ -17,10 +15,9 @@ import java.io.File
 class CallAudio(
   private val context: Context,
   private val send: (ByteArray) -> Unit,
-  private val failed: () -> Unit,
+  private val failed: (String) -> Unit,
 ) {
   private val handler = Handler(Looper.getMainLooper())
-  private val audioManager = context.getSystemService(AudioManager::class.java)
   private var recorder: MediaRecorder? = null
   private var player: MediaPlayer? = null
   private var input: File? = null
@@ -35,21 +32,6 @@ class CallAudio(
       field = value
       if (value) discardInput() else listen()
     }
-  private val focus =
-    AudioFocusRequest
-      .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-      .setAudioAttributes(
-        AudioAttributes
-          .Builder()
-          .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-          .build(),
-      ).setOnAudioFocusChangeListener { change ->
-        if (change < 0) {
-          stop()
-          failed()
-        }
-      }.build()
   private val poll =
     object : Runnable {
       override fun run() {
@@ -74,7 +56,7 @@ class CallAudio(
                 send(bytes)
               } else {
                 waiting = false
-                failed()
+                failed("Microphone recording failed. End the call and try again.")
               }
             } else {
               file?.delete()
@@ -85,7 +67,7 @@ class CallAudio(
           }
         } catch (_: Exception) {
           discardInput()
-          failed()
+          failed("Microphone recording failed. End the call and try again.")
         }
       }
     }
@@ -93,16 +75,13 @@ class CallAudio(
   fun start() {
     if (active) return
     if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-      failed()
-      return
-    }
-    if (audioManager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-      failed()
+      failed("Microphone permission is required for calls.")
       return
     }
     active = true
     waiting = false
-    audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+    // Telecom owns focus and communication mode for this self-managed call.
+    // A second request is rejected while Telecom holds locked call focus.
     listen()
   }
 
@@ -111,8 +90,9 @@ class CallAudio(
     try {
       val file = File.createTempFile("jarvis-mic-", ".ogg", context.cacheDir)
       input = file
-      recorder =
-        MediaRecorder(context).apply {
+      val current = MediaRecorder(context)
+      recorder = current
+      current.apply {
           setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
           setOutputFormat(MediaRecorder.OutputFormat.OGG)
           setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
@@ -129,7 +109,7 @@ class CallAudio(
       handler.postDelayed(poll, 100)
     } catch (_: Exception) {
       discardInput()
-      failed()
+      failed("Microphone recording failed. End the call and try again.")
     }
   }
 
@@ -141,8 +121,9 @@ class CallAudio(
     try {
       val file = File.createTempFile("jarvis-reply-", ".ogg", context.cacheDir).also { it.writeBytes(bytes) }
       output = file
-      player =
-        MediaPlayer().apply {
+      val current = MediaPlayer()
+      player = current
+      current.apply {
           setAudioAttributes(
             AudioAttributes
               .Builder()
@@ -157,7 +138,7 @@ class CallAudio(
           }
           setOnErrorListener { _, _, _ ->
             stopPlayer()
-            failed()
+            failed("Voice playback failed. Check the selected audio route.")
             true
           }
           prepare()
@@ -165,7 +146,7 @@ class CallAudio(
         }
     } catch (_: Exception) {
       stopPlayer()
-      failed()
+      failed("Voice playback failed. Check the selected audio route.")
     }
   }
 
@@ -179,12 +160,6 @@ class CallAudio(
     waiting = false
     listen()
   }
-
-  fun route(deviceId: Int) {
-    audioManager.availableCommunicationDevices.firstOrNull { it.id == deviceId }?.let { audioManager.setCommunicationDevice(it) }
-  }
-
-  fun routes(): List<Pair<Int, String>> = audioManager.availableCommunicationDevices.map { it.id to it.productName.toString() }
 
   private fun discardInput() {
     handler.removeCallbacks(poll)
@@ -208,8 +183,5 @@ class CallAudio(
     waiting = false
     discardInput()
     stopPlayer()
-    audioManager.clearCommunicationDevice()
-    audioManager.mode = AudioManager.MODE_NORMAL
-    audioManager.abandonAudioFocusRequest(focus)
   }
 }

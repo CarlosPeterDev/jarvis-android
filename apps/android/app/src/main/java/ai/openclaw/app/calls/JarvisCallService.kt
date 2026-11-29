@@ -42,6 +42,7 @@ class JarvisCallService : Service() {
   private var socket: WebSocket? = null
   private var client: okhttp3.OkHttpClient? = null
   private var stopped = false
+  private var telecomHasFocus = false
   private var ready = false
   private var outgoing = false
   private var outgoingRequest = ""
@@ -54,11 +55,13 @@ class JarvisCallService : Service() {
   override fun onCreate() {
     super.onCreate()
     instance = this
+    // Only this service owns temporary call clips; remove files left by a killed process.
+    cacheDir.listFiles()?.filter { it.name.startsWith("jarvis-mic-") || it.name.startsWith("jarvis-reply-") }?.forEach { it.delete() }
     settings = CallSettings(this)
     audio =
-      CallAudio(this, { bytes -> if (socket?.send(bytes.toByteString()) != true) problem("Audio transport unavailable") }, {
+      CallAudio(this, { bytes -> if (socket?.send(bytes.toByteString()) != true) problem("Audio transport unavailable") }, { message ->
         hangup()
-        problem("Audio unavailable; check microphone and audio route")
+        problem(message)
       })
     notifications.createNotificationChannel(NotificationChannel(PRESENCE, "Jarvis connection", NotificationManager.IMPORTANCE_LOW))
     notifications.createNotificationChannel(
@@ -95,12 +98,13 @@ class JarvisCallService : Service() {
       }
 
       OUTGOING -> {
-        if (state.value.callId == null) {
+        if (state.value.callId == null && !outgoing) {
           outgoing = true
           outgoingRequest =
             java.util.UUID
               .randomUUID()
               .toString()
+          state.value = state.value.copy(calling = true)
           update("Calling Jarvis…")
           if (ready) send(JSONObject().put("type", "outgoing").put("requestId", outgoingRequest))
         }
@@ -228,7 +232,7 @@ class JarvisCallService : Service() {
           send(JSONObject().put("type", "decline").put("callId", id))
           return
         }
-        state.value = CallSnapshot(callId = id, ringing = true, status = "Incoming call")
+        state.value = CallSnapshot(callId = id, ringing = true, connected = ready, status = "Incoming call")
         try {
           telecom.addNewIncomingCall(account(this), Bundle().apply { putString("callId", id) })
         } catch (_: Exception) {
@@ -247,7 +251,7 @@ class JarvisCallService : Service() {
         if (state.value.callId != null && state.value.callId != id) return
         if (outgoing) {
           outgoing = false
-          state.value = CallSnapshot(callId = id, status = "Establishing call")
+          state.value = CallSnapshot(callId = id, connected = ready, status = "Establishing call")
           try {
             telecom.placeCall("jarvis:assistant".toUri(), Bundle().apply { putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account(this@JarvisCallService)) })
           } catch (_: SecurityException) {
@@ -289,6 +293,7 @@ class JarvisCallService : Service() {
 
       "error" -> {
         outgoing = false
+        state.value = state.value.copy(calling = false)
         audio.ready()
         update(value.optString("message", "Call error"))
       }
@@ -320,7 +325,7 @@ class JarvisCallService : Service() {
     notifications.cancel(RING_ID)
     try {
       foreground(true)
-      audio.start()
+      if (telecomHasFocus) audio.start() else update("Waiting for phone audio")
     } catch (_: Exception) {
       hangup()
       problem("Android blocked microphone access")
@@ -411,7 +416,7 @@ class JarvisCallService : Service() {
     current?.setDisconnected(DisconnectCause(DisconnectCause.LOCAL))
     current?.destroy()
     outgoing = false
-    state.value = CallSnapshot(status = reason)
+    state.value = CallSnapshot(status = reason, connected = ready)
     if (!stopped) foreground(false)
   }
 
@@ -423,9 +428,30 @@ class JarvisCallService : Service() {
     update(message)
   }
 
-  fun routes() = audio.routes()
+  fun telecomFocusGained() {
+    telecomHasFocus = true
+    if (state.value.active) {
+      audio.start()
+      if (state.value.active) update("Listening")
+    }
+  }
 
-  fun route(id: Int) = audio.route(id)
+  fun telecomFocusLost() {
+    telecomHasFocus = false
+    audio.stop()
+    if (state.value.active) {
+      hangup()
+      problem("Call ended because another call needs phone audio")
+    }
+  }
+
+  fun audioRouteChanged(name: String) {
+    state.value = state.value.copy(audioRoute = name)
+  }
+
+  fun routes(): List<Pair<String, String>> = connection?.routes().orEmpty()
+
+  fun route(id: String) = connection?.selectRoute(id)
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -466,10 +492,12 @@ class JarvisCallService : Service() {
 data class CallSnapshot(
   val callId: String? = null,
   val ringing: Boolean = false,
+  val calling: Boolean = false,
   val active: Boolean = false,
   val connected: Boolean = false,
   val muted: Boolean = false,
   val started: Long = 0,
   val status: String = "Disconnected",
   val metrics: String = "",
+  val audioRoute: String = "Phone audio",
 )
