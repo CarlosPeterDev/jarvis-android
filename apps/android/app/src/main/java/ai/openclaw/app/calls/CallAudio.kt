@@ -44,13 +44,16 @@ class CallAudio(
           }
           if ((heardVoice && now - lastVoice > 900 && now - started > 1200) || now - started > 20_000) {
             val file = input
-            recorder = null
-            input = null
             current.stop()
             current.release()
+            recorder = null
+            input = null
             if (heardVoice && file != null) {
-              val bytes = file.readBytes()
-              file.delete()
+              val bytes = try {
+                file.readBytes()
+              } finally {
+                file.delete()
+              }
               waiting = true
               if (bytes.size <= 1_000_000) {
                 send(bytes)
@@ -119,8 +122,9 @@ class CallAudio(
     stopPlayer()
     waiting = false
     try {
-      val file = File.createTempFile("jarvis-reply-", ".ogg", context.cacheDir).also { it.writeBytes(bytes) }
+      val file = File.createTempFile("jarvis-reply-", ".ogg", context.cacheDir)
       output = file
+      file.writeBytes(bytes)
       val current = MediaPlayer()
       player = current
       current.apply {
@@ -166,7 +170,7 @@ class CallAudio(
     val current = recorder
     recorder = null
     runCatching { current?.stop() }
-    current?.release()
+    runCatching { current?.release() }
     input?.delete()
     input = null
   }
