@@ -56,7 +56,7 @@ data class GatewayCredentials(
     )
 }
 
-internal val defaultSidebarVisiblePages = listOf("home", "threads", "skills", "work")
+internal val defaultSidebarVisiblePages = listOf("home", "threads", "skills", "work", "calls")
 internal val defaultSidebarPageOrder =
   defaultSidebarVisiblePages + listOf("agents", "automations", "usage", "dreaming", "terminal", "desktop")
 

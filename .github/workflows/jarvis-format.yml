@@ -1,0 +1,38 @@
+name: Jarvis Kotlin formatting
+on:
+  push:
+    branches: [feat/jarvis-calls]
+    paths: ['apps/android/**', '.github/workflows/jarvis-format.yml']
+permissions:
+  contents: read
+concurrency:
+  group: jarvis-format-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Produce formatting patch on the hosted runner
+        run: |
+          artifact=https://maven-central.storage-download.googleapis.com/maven2/com/pinterest/ktlint/ktlint-cli/1.8.0/ktlint-cli-1.8.0-all.jar
+          curl --fail --retry 3 "$artifact" -o "$RUNNER_TEMP/ktlint.jar"
+          curl --fail --retry 3 "$artifact.sha512" -o "$RUNNER_TEMP/ktlint.sha512"
+          printf '%s  %s\n' "$(cat "$RUNNER_TEMP/ktlint.sha512")" "$RUNNER_TEMP/ktlint.jar" | sha512sum -c -
+          git fetch --depth=1 origin d321bd69aca438004bb0e677665e7f2e6968ca9b
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR d321bd69aca438004bb0e677665e7f2e6968ca9b HEAD -- apps/android | grep -E '\.kts?$' || true)
+          if ((${#files[@]})); then java -jar "$RUNNER_TEMP/ktlint.jar" --format "${files[@]}"; fi
+      - name: Export changes for review
+        if: always()
+        run: git diff --binary > jarvis-format.patch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jarvis-format-${{ github.run_id }}
+          path: jarvis-format.patch

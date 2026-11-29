@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -127,6 +128,7 @@ internal enum class SidebarDestination(
   Settings(stableId = "settings", settingsRoute = SettingsRoute.Home),
   Work(stableId = "work", tab = Tab.Overview, icon = ClawIcons.Overview),
   Home(stableId = "home", tab = Tab.Chat, icon = ClawIcons.Chat),
+  Calls(stableId = "calls", tab = Tab.Calls, icon = Icons.Default.Call),
   Skills(stableId = "skills", settingsRoute = SettingsRoute.Skills),
   Threads(stableId = "threads", tab = Tab.Sessions, icon = ClawIcons.Threads),
   Agents(stableId = "agents", settingsRoute = SettingsRoute.Agents),
@@ -141,6 +143,7 @@ internal fun SidebarDestination.localizedLabel(): String =
   when (this) {
     SidebarDestination.Work -> nativeString("Overview")
     SidebarDestination.Home -> nativeString("Home")
+    SidebarDestination.Calls -> nativeString("Calls")
     SidebarDestination.Threads -> nativeString("Threads")
     else -> checkNotNull(settingsRoute).title.resolveNativeText()
   }

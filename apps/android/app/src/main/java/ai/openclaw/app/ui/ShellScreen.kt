@@ -10,6 +10,7 @@ import ai.openclaw.app.GatewaySummaryState
 import ai.openclaw.app.HomeDestination
 import ai.openclaw.app.MainViewModel
 import ai.openclaw.app.R
+import ai.openclaw.app.calls.JarvisCallsScreen
 import ai.openclaw.app.chat.ChatSessionEntry
 import ai.openclaw.app.currentAppLanguage
 import ai.openclaw.app.firstGraphemeOrNull
@@ -108,6 +109,7 @@ import java.util.Locale
 internal enum class Tab {
   Overview,
   Chat,
+  Calls,
   Sessions,
   Settings,
   ProvidersModels,
@@ -124,6 +126,8 @@ fun ShellScreen(
   viewModel: MainViewModel,
   modifier: Modifier = Modifier,
   features: List<DisplayFeature> = emptyList(),
+  openCallsRequested: Boolean = false,
+  onCallsOpened: () -> Unit = {},
 ) {
   val appearanceThemeMode by viewModel.appearanceThemeMode.collectAsState()
   val appearanceThemeFamily by viewModel.appearanceThemeFamily.collectAsState()
@@ -133,6 +137,12 @@ fun ShellScreen(
   OpenClawSystemBarAppearance(lightAppearance = !shellDark)
   ClawDesignTheme(dark = shellDark, family = appearanceThemeFamily, accentArgb = appearanceAccentArgb ?: gatewayAccentArgb) {
     val nav = rememberSaveable(saver = ShellNavigation.Saver) { ShellNavigation() }
+    LaunchedEffect(openCallsRequested) {
+      if (openCallsRequested) {
+        nav.selectTab(Tab.Calls)
+        onCallsOpened()
+      }
+    }
     var commandOpen by rememberSaveable { mutableStateOf(false) }
     var conversationScreenWasActive by rememberSaveable { mutableStateOf(false) }
     val pendingTrust by viewModel.pendingGatewayTrust.collectAsState()
@@ -303,6 +313,16 @@ fun ShellScreen(
                 onSelectTab = nav::selectTab,
                 onOpenSettingsRoute = nav::openSettingsRoute,
                 onOpenCommand = { commandOpen = true },
+              )
+            }
+
+            Tab.Calls -> {
+              JarvisCallsScreen(
+                onBack = nav::back,
+                onOpenSidebar = if (permanentSidebar) null else openSidebar,
+                onOpenChat = openChat,
+                onOpenTasks = { nav.openSettingsRoute(SettingsRoute.CronJobs) },
+                onOpenGateway = { nav.openSettingsRoute(SettingsRoute.Gateway) },
               )
             }
 
@@ -558,6 +578,10 @@ private fun OverviewScreen(
               },
             )
           }
+        }
+
+        item {
+          ClawPrimaryButton(text = nativeString("Call Jarvis"), onClick = { onSelectTab(Tab.Calls) }, modifier = Modifier.fillMaxWidth())
         }
 
         item {

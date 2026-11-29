@@ -343,10 +343,21 @@ android {
   namespace = "ai.openclaw.app"
   // AndroidX Core 1.19 and Lifecycle 2.11 require API 37 compilation.
   // targetSdk stays separate so runtime behavior changes remain an explicit migration.
-  compileSdk = 37
+  compileSdk {
+    version = release(37) { minorApiLevel = 0 }
+  }
 
   // Release signing is local-only; keep the keystore path and passwords out of the repo.
   signingConfigs {
+    val debugStore = providers.environmentVariable("JARVIS_DEBUG_STORE_FILE").orNull
+    if (!debugStore.isNullOrBlank()) {
+      getByName("debug") {
+        storeFile = project.file(debugStore)
+        storePassword = providers.environmentVariable("JARVIS_DEBUG_STORE_PASSWORD").get()
+        keyAlias = providers.environmentVariable("JARVIS_DEBUG_KEY_ALIAS").get()
+        keyPassword = storePassword
+      }
+    }
     if (hasAndroidReleaseSigning) {
       create("release") {
         storeFile = project.file(checkNotNull(resolvedAndroidStoreFile))
@@ -370,7 +381,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = openClawAndroidApplicationId
+    applicationId = "ai.jarvis.calls"
     minSdk = 31
     targetSdk = 36
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -623,6 +634,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // Central rate-limits shared CI runners; use Google's documented Central mirror.
+  systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
   // This platform fixture is loaded by Robolectric, not by JUnit's unsandboxed test discovery.
   exclude("**/ControlUiAuthWebViewShadow.class")
   if (sodiumTestHost != null) {

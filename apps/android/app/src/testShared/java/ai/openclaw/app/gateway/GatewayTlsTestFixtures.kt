@@ -40,6 +40,7 @@ import org.bouncycastle.asn1.x509.Validity
 import org.bouncycastle.asn1.x9.X9ObjectIdentifiers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import java.io.IOException
 import java.security.AlgorithmParameters
@@ -50,6 +51,7 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
@@ -78,6 +80,7 @@ internal data class GatewayTlsTestFixture(
 internal fun gatewayTlsTestFixture(
   blocklisted: Boolean = false,
   platformTrusted: Boolean = false,
+  validForMillis: Long = 86_400_000,
 ): GatewayTlsTestFixture {
   val keyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
   val subject = X500Name("CN=localhost")
@@ -107,7 +110,7 @@ internal fun gatewayTlsTestFixture(
         setSignature(algorithm)
         setIssuer(issuer)
         setSubject(subject)
-        setValidity(Validity(Time(Date(now - 60_000)), Time(Date(now + 86_400_000))))
+        setValidity(Validity(Time(Date(now - 60_000)), Time(Date(now + validForMillis))))
         setSubjectPublicKeyInfo(SubjectPublicKeyInfo.getInstance(keyPair.public.encoded))
         setExtensions(extensions.generate())
       }.generateTBSCertificate()
@@ -122,7 +125,11 @@ internal fun gatewayTlsTestFixture(
       .encoded
   val leaf = CertificateFactory.getInstance("X.509").generateCertificate(encoded.inputStream()) as X509Certificate
   val root = if (blocklisted) decodeTlsTestCertificate(COMPROMISED_ROOT) else null
-  leaf.checkValidity()
+  if (validForMillis >= 0) {
+    leaf.checkValidity()
+  } else {
+    assertThrows(CertificateExpiredException::class.java) { leaf.checkValidity() }
+  }
   leaf.verify(intermediate?.publicKey ?: keyPair.public)
   if (intermediate != null && root != null) {
     // Bind the public regression fixture to independently verified incident identities.
