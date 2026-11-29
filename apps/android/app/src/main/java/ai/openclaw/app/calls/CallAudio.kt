@@ -93,16 +93,16 @@ class CallAudio(
       val current = MediaRecorder(context)
       recorder = current
       current.apply {
-          setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-          setOutputFormat(MediaRecorder.OutputFormat.OGG)
-          setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
-          setAudioChannels(1)
-          setAudioSamplingRate(48000)
-          setAudioEncodingBitRate(24000)
-          setOutputFile(file.absolutePath)
-          prepare()
-          start()
-        }
+        setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+        setOutputFormat(MediaRecorder.OutputFormat.OGG)
+        setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
+        setAudioChannels(1)
+        setAudioSamplingRate(48000)
+        setAudioEncodingBitRate(24000)
+        setOutputFile(file.absolutePath)
+        prepare()
+        start()
+      }
       started = SystemClock.elapsedRealtime()
       lastVoice = started
       heardVoice = false
@@ -124,26 +124,26 @@ class CallAudio(
       val current = MediaPlayer()
       player = current
       current.apply {
-          setAudioAttributes(
-            AudioAttributes
-              .Builder()
-              .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-              .build(),
-          )
-          setDataSource(file.absolutePath)
-          setOnCompletionListener {
-            stopPlayer()
-            listen()
-          }
-          setOnErrorListener { _, _, _ ->
-            stopPlayer()
-            failed("Voice playback failed. Check the selected audio route.")
-            true
-          }
-          prepare()
-          start()
+        setAudioAttributes(
+          AudioAttributes
+            .Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build(),
+        )
+        setDataSource(file.absolutePath)
+        setOnCompletionListener {
+          stopPlayer()
+          listen()
         }
+        setOnErrorListener { _, _, _ ->
+          stopPlayer()
+          failed("Voice playback failed. Check the selected audio route.")
+          true
+        }
+        prepare()
+        start()
+      }
     } catch (_: Exception) {
       stopPlayer()
       failed("Voice playback failed. Check the selected audio route.")

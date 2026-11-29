@@ -10,6 +10,7 @@ import android.telecom.ConnectionRequest
 import android.telecom.ConnectionService
 import android.telecom.DisconnectCause
 import android.telecom.PhoneAccountHandle
+import androidx.annotation.RequiresApi
 
 class JarvisConnectionService : ConnectionService() {
   override fun onConnectionServiceFocusGained() {
@@ -76,10 +77,12 @@ class JarvisConnection : Connection() {
     JarvisCallService.instance?.showIncoming()
   }
 
+  @RequiresApi(34)
   override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
     endpoints = availableEndpoints
   }
 
+  @RequiresApi(34)
   override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
     JarvisCallService.instance?.audioRouteChanged(callEndpoint.endpointName.toString())
   }
