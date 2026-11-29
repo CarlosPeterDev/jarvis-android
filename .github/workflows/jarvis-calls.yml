@@ -59,6 +59,21 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - run: pnpm install --frozen-lockfile
+      - name: Prepare stable debug signing
+        if: env.PRODUCTION != 'true' && github.event_name != 'pull_request'
+        env:
+          KEYSTORE: ${{ secrets.JARVIS_DEBUG_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.JARVIS_DEBUG_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JARVIS_DEBUG_KEY_ALIAS }}
+        run: |
+          test -n "$KEYSTORE" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" || { echo 'Stable debug signing secrets are required'; exit 1; }
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/jarvis-debug.jks"
+          {
+            printf 'JARVIS_DEBUG_STORE_FILE=%s\n' "$RUNNER_TEMP/jarvis-debug.jks"
+            printf 'JARVIS_DEBUG_STORE_PASSWORD=%s\n' "$STORE_PASSWORD"
+            printf 'JARVIS_DEBUG_KEY_ALIAS=%s\n' "$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
       - name: Prepare persistent release signing
         if: env.PRODUCTION == 'true'
         env:
@@ -103,7 +118,7 @@ jobs:
           "$aapt" dump badging "$apk" | grep "package: name='$expected'"
           "$aapt" dump badging "$apk" | grep "sdkVersion:'31'"
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -print | sort -V | tail -1)
-          "$apksigner" verify --verbose "$apk"
+          "$apksigner" verify --verbose --print-certs "$apk" | tee jarvis-artifacts/apk-signature.txt
           jarsigner -verify "$aab" | tee jarvis-artifacts/bundle-signature.txt
           grep -q 'jar verified' jarvis-artifacts/bundle-signature.txt
           cp "$apk" "jarvis-artifacts/Jarvis$label.apk"
@@ -174,7 +189,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create --repo "$GITHUB_REPOSITORY" "jarvis-debug-0.1.${{ github.run_number }}" jarvis-artifacts/Jarvis-debug.apk jarvis-artifacts/Jarvis-debug.aab jarvis-artifacts/SHA256SUMS --target "$GITHUB_SHA" --title "Jarvis debug testing 0.1.${{ github.run_number }}" --notes 'Debug-signed test build. Incoming calls, microphone, routing and locked-screen behavior require physical-device verification. Production signing is not configured. See jarvis-calls/docs/VERIFICATION.md.' --prerelease --latest=false
+          gh release create --repo "$GITHUB_REPOSITORY" "jarvis-debug-0.1.${{ github.run_number }}" jarvis-artifacts/Jarvis-debug.apk jarvis-artifacts/Jarvis-debug.aab jarvis-artifacts/SHA256SUMS --target "$GITHUB_SHA" --title "Jarvis debug testing 0.1.${{ github.run_number }}" --notes 'Debug-signed test build. Incoming calls, microphone, routing and locked-screen behavior require physical-device verification. Production signing is not configured. Stable debug signing begins with this build; an older debug installation may require migration if its signing certificate differs. See jarvis-calls/docs/VERIFICATION.md.' --prerelease --latest=false
       - name: Publish separate production assets
         if: env.PRODUCTION == 'true' && github.event_name != 'pull_request'
         env:

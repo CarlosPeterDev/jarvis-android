@@ -349,6 +349,15 @@ android {
 
   // Release signing is local-only; keep the keystore path and passwords out of the repo.
   signingConfigs {
+    val debugStore = providers.environmentVariable("JARVIS_DEBUG_STORE_FILE").orNull
+    if (!debugStore.isNullOrBlank()) {
+      getByName("debug") {
+        storeFile = project.file(debugStore)
+        storePassword = providers.environmentVariable("JARVIS_DEBUG_STORE_PASSWORD").get()
+        keyAlias = providers.environmentVariable("JARVIS_DEBUG_KEY_ALIAS").get()
+        keyPassword = storePassword
+      }
+    }
     if (hasAndroidReleaseSigning) {
       create("release") {
         storeFile = project.file(checkNotNull(resolvedAndroidStoreFile))
