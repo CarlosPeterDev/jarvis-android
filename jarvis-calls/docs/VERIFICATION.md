@@ -4,6 +4,23 @@ The integration is not yet accepted as a working end-to-end calling system.
 Source code, adapter tests, signaling tests and physical-device results are
 reported separately. Tests below never use synthetic audio as proof of an AI call.
 
+## Call-audio correction in progress
+
+On the physical Samsung A23, installed build 0.1.29 had microphone, Bluetooth
+and notification permissions granted and authenticated outgoing requests reached
+the companion. A JDWP debugger attached to the installed debug app stopped at
+`CallAudio.start` line 100, the rejected audio-focus branch, before microphone
+recording began. Android audio history showed Telecom taking locked call focus
+before the app made its competing request. Breakpoints/forward were removed and
+execution resumed; no runtime patch or data clear was used.
+
+The next revision removes the competing focus owner, starts media only after
+Telecom grants ConnectionService focus, and routes audio through Telecom. It
+also embeds Calls in the native OpenClaw shell with one shared Compose screen.
+These corrections require fresh CI and physical-device verification; build 29
+results below do not verify the new source. Production signing remains separate
+from the stable private debug signing key configured for future test updates.
+
 ## Automated evidence
 
 - `node --test jarvis-calls/server/test/*.test.mjs`: five passing tests, roughly

@@ -48,9 +48,11 @@ class MainActivity : AppCompatActivity() {
   private val pendingIntentRouter = MainActivityPendingIntentRouter()
   private val runtimeUiStarter = MainActivityRuntimeUiStarter()
   private var screenshotScene: AndroidScreenshotScene? = null
+  private var openCallsRequested by mutableStateOf(false)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    openCallsRequested = intent?.action == "ai.jarvis.calls.OPEN_CALLS"
     pendingIntentRouter.setInitialIntent(intent)
     WindowCompat.setDecorFitsSystemWindows(window, false)
     permissionRequester.attach(this)
@@ -82,7 +84,7 @@ class MainActivity : AppCompatActivity() {
         val appearanceThemeMode by currentViewModel.appearanceThemeMode.collectAsState()
         val appearanceTextScale by currentViewModel.appearanceTextScale.collectAsState()
         OpenClawTheme(themeMode = appearanceThemeMode, textScale = appearanceTextScale) {
-          RootScreen(viewModel = currentViewModel)
+          RootScreen(viewModel = currentViewModel, openCallsRequested = openCallsRequested, onCallsOpened = { openCallsRequested = false })
         }
       }
     }
@@ -132,6 +134,10 @@ class MainActivity : AppCompatActivity() {
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    if (intent.action == "ai.jarvis.calls.OPEN_CALLS") {
+      openCallsRequested = true
+      return
+    }
     pendingIntentRouter.onNewIntent(intent) { routedIntent ->
       initializedViewModel?.let { handleLaunchIntent(viewModel = it, intent = routedIntent) }
     }

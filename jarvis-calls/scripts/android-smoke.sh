@@ -13,8 +13,15 @@ component="$(adb shell cmd package resolve-activity --brief -a android.intent.ac
 [[ "$component" == */* ]] || { echo 'No launcher activity found'; exit 1; }
 adb shell am start -W -n "$component" | tee jarvis-smoke/launch.txt
 grep -q 'Status: ok' jarvis-smoke/launch.txt
-adb shell uiautomator dump /sdcard/jarvis-smoke.xml
-adb pull /sdcard/jarvis-smoke.xml jarvis-smoke/ui.xml
+# The launcher is the native OpenClaw MainActivity; Calls is an in-app route.
+adb exec-out screencap -p > jarvis-smoke/launcher.png
+adb shell am start -W -n "$app_package/ai.openclaw.app.MainActivity" -a ai.jarvis.calls.OPEN_CALLS
+for attempt in 1 2 3 4 5; do
+  adb shell uiautomator dump /sdcard/jarvis-smoke.xml
+  adb pull /sdcard/jarvis-smoke.xml jarvis-smoke/ui.xml
+  if grep -q 'Call Jarvis' jarvis-smoke/ui.xml; then break; fi
+  sleep 2
+done
 adb shell pidof "$app_package" > jarvis-smoke/process.txt
 grep -q 'Call Jarvis' jarvis-smoke/ui.xml
 adb exec-out screencap -p > jarvis-smoke/home.png

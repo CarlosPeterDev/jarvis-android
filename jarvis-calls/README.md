@@ -70,12 +70,14 @@ exemption can help, but Android can still stop Termux or Tailscale.
 
 Install the APK on the Samsung A23. Debug builds use package
 `ai.jarvis.calls.debug`; production uses `ai.jarvis.calls`. The application
-retains upstream chat, Talk, Gateway pairing, and voice settings via
-**Chat & Talk Mode**. Companion pairing is deliberately separate from Gateway
+opens the native OpenClaw app shell. **Calls** is part of the overview/sidebar,
+next to the existing chat, sessions, tasks and settings. During initial setup,
+the **Calls** button opens the same call screen without skipping Gateway pairing.
+A private activity remains solely for Android incoming-call/lock-screen presentation. Companion pairing is deliberately separate from Gateway
 operator pairing. A companion token cannot configure the Gateway.
 
 1. On the tablet run `node ~/.local/lib/jarvis-calls/server/src/main.mjs pair`.
-2. In Jarvis → Server & call settings enter `https://YOUR_HOST:YOUR_PORT`,
+2. In Jarvis → Calls → Call settings enter `https://YOUR_HOST:YOUR_PORT`,
    the verified certificate fingerprint, and the one-time pairing code.
 3. Tap Pair, then Save & test connection. A code expires after five minutes and
    can be consumed once. The resulting token is encrypted with Android Keystore.
@@ -185,7 +187,12 @@ ringing remain unverified; see [the evidence ledger](docs/VERIFICATION.md).
 
 [Jarvis Calls workflow](../.github/workflows/jarvis-calls.yml) installs the upstream
 Java/Android/Node toolchain, runs service/plugin tests and Android lint/unit tests,
-and builds a ThirdParty APK and AAB. Debug testing releases are explicitly
+and builds a ThirdParty APK and AAB. A stable private debug key is supplied by repository secrets
+`JARVIS_DEBUG_KEYSTORE_BASE64`, `JARVIS_DEBUG_STORE_PASSWORD`, and
+`JARVIS_DEBUG_KEY_ALIAS`. Its local private backup is retained separately from
+the checkout. The original 0.1.29 debug build used an ephemeral runner key; a
+signing mismatch cannot be bypassed for an in-place Android update. Do not
+uninstall or erase existing data automatically. Debug testing releases are explicitly
 prereleases with separate `Jarvis-debug.apk` and `Jarvis-debug.aab` files.
 They are not production releases and not marked Latest.
 
